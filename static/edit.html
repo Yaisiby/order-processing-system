@@ -1,0 +1,460 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>商品编辑</title>
+<script>var P=location.pathname.indexOf('/shop')===0?'/shop':'';document.write('<link rel="stylesheet" href="'+P+'/s/shop.css">');</script>
+<style>
+.ed{outline:none;border-bottom:1px dashed #cfd3d8;min-width:1em;cursor:text}
+.ed:focus{border-bottom-color:#111;background:#fafafa}
+.ed:empty:before{content:attr(data-ph);color:#c2c6cc}
+.thumbs div{position:relative}
+.thumbs .x{position:absolute;right:0;top:0;width:20px;height:20px;line-height:18px;text-align:center;background:#111;color:#fff;font-size:12px}
+.thumbs .add{display:flex;align-items:center;justify-content:center;color:#8a8f98;font-size:22px;border:1px dashed #cfd3d8;background:#fff}
+.gal{position:relative;cursor:pointer}
+.gal .hint{position:absolute;right:0;bottom:0;background:rgba(17,17,17,.8);color:#fff;font-size:11px;padding:5px 9px}
+.chips .chip{cursor:default}
+.chip .x{position:absolute;right:4px;top:2px;color:#8a8f98;font-size:14px;line-height:1;padding:2px 4px}
+.chip{position:relative}
+.chip .n{outline:none;min-width:2em;border-bottom:1px dashed #cfd3d8}
+.chip .pr{outline:none;font-size:12px;color:#8a8f98;border-bottom:1px dashed #e6e6e6;min-width:2em}
+.chip .pr:empty:before{content:"¥ 主价";color:#c9ccd1}
+.chip.addchip{align-items:center;justify-content:center;color:#8a8f98;border-style:dashed;font-size:13px}
+ul.b li{outline:none;border-bottom:1px dashed #e6e6e6}
+.addline{font-size:13px;color:#8a8f98;padding:6px 0;cursor:pointer}
+.desc{outline:none;border-bottom:1px dashed #e6e6e6;min-height:2em}
+.desc:empty:before{content:attr(data-ph);color:#c2c6cc}
+.ebanner{border-left-color:#d1242f}
+</style>
+</head>
+<body>
+
+<div class="top">
+  <div class="top-in">
+    <div class="back" id="back"></div>
+    <div class="tt" id="toptt">商品编辑</div>
+    <a class="act" href="./">返回前台</a>
+  </div>
+</div>
+
+<!-- 列表 -->
+<div class="wrap" id="view-list">
+  <div class="brand">
+    <h1 id="bname"></h1>
+    <p id="btag"></p>
+    <div class="notice ebanner">编辑模式：点卡片进商品，文字直接点着改，图片点着换；改完按底部「保存并提交」。</div>
+    <dl class="info" id="binfo"></dl>
+  </div>
+  <div class="tools">
+    <div class="srow"><input class="search" id="q" placeholder="搜索商品名称" autocomplete="off"><div class="cnt" id="cnt"></div></div>
+    <div class="cats" id="cats"></div>
+  </div>
+  <div class="grid" id="grid"></div>
+  <div style="height:40px"></div>
+</div>
+
+<!-- 详情编辑 -->
+<div class="wrap hide" id="view-detail">
+  <div class="gal" id="gal"></div>
+  <div class="thumbs" id="thumbs"></div>
+  <div class="sec">
+    <div class="price">
+      <b><i>¥</i><span class="ed" id="price" contenteditable="true" inputmode="decimal" data-ph="0.00"></span></b>
+      <s>¥<span class="ed" id="orig" contenteditable="true" inputmode="decimal" data-ph="原价"></span></s>
+      <span class="tag" id="statusTag">可预订</span>
+    </div>
+    <h1 class="dt ed" id="title" contenteditable="true" data-ph="商品名称"></h1>
+    <p class="sub ed" id="subtitle" contenteditable="true" data-ph="副标题（选填）"></p>
+    <div class="meta" id="meta"></div>
+  </div>
+  <div class="sec">
+    <div class="lab">卖点</div>
+    <ul class="b" id="bullets"></ul>
+    <div class="addline" id="addBullet">＋ 加一条卖点</div>
+  </div>
+  <div class="sec" id="specsec">
+    <div class="lab"><span class="ed" id="speclab" contenteditable="true" data-ph="规格"></span></div>
+    <div class="chips" id="chips"></div>
+  </div>
+  <div class="sec">
+    <div class="lab">商品说明</div>
+    <div class="desc ed" id="desc" contenteditable="true" data-ph="商品说明"></div>
+  </div>
+  <div class="sec">
+    <div class="lab">取货信息</div>
+    <dl class="kv" id="dinfo"></dl>
+  </div>
+  <div style="height:96px"></div>
+</div>
+
+<div class="bar hide" id="bar">
+  <div class="bar-in">
+    <div class="info"><b id="picked"></b><span id="lefttxt"></span></div>
+    <button class="btn" id="go">保存并提交</button>
+  </div>
+</div>
+
+<div class="sheet" id="sheet">
+  <div class="panel" id="panel"></div>
+</div>
+
+<input type="file" id="filein" accept="image/*" multiple style="display:none">
+
+<script>
+(function(){
+  var list = [], shop = {}, prod = null, imgs = [], snap = '', cat = '全部', kw = '';
+
+  function $(id){ return document.getElementById(id); }
+  function esc(s){ return String(s == null ? '' : s).replace(/[&<>]/g, function(c){
+    return {'&':'&amp;','<':'&lt;','>':'&gt;'}[c]; }); }
+  function money(n){ var v = Number(n); return isFinite(v) ? v.toFixed(2) : '0.00'; }
+  function T(el){ return (el.textContent || '').trim(); }
+
+  function show(which){
+    $('view-list').className = 'wrap' + (which === 'list' ? '' : ' hide');
+    $('view-detail').className = 'wrap' + (which === 'detail' ? '' : ' hide');
+    $('bar').className = 'bar' + (which === 'detail' ? '' : ' hide');
+    $('back').textContent = which === 'detail' ? '‹ 返回' : '';
+    $('toptt').textContent = which === 'detail' ? ('编辑 #' + (prod ? prod.id : '')) : '商品编辑';
+    window.scrollTo(0, 0);
+  }
+
+  /* ---------- 店铺信息 ---------- */
+  function renderShop(){
+    $('bname').textContent = shop.name || '';
+    $('btag').textContent = shop.tagline || '';
+    var pk = shop.pickup || {}, sl = shop.seller || {}, rows = [];
+    if (pk.place) rows.push(['取货地点', pk.place]);
+    if (pk.time) rows.push(['取货时间', pk.time]);
+    if (shop.host) rows.push(['主办单位', shop.host]);
+    if (sl.name || sl.contact) rows.push(['负责人', [sl.name, sl.contact].filter(Boolean).join(' · ')]);
+    var html = rows.map(function(r){ return '<dt>' + esc(r[0]) + '</dt><dd>' + esc(r[1]) + '</dd>'; }).join('');
+    $('binfo').innerHTML = html;
+    $('dinfo').innerHTML = html;
+    var cats = (shop.categories || ['全部']).slice();
+    if (cats.indexOf(cat) < 0) cat = '全部';
+    $('cats').innerHTML = cats.map(function(c){
+      return '<button data-c="' + esc(c) + '"' + (c === cat ? ' class="on"' : '') + '>' + esc(c) + '</button>';
+    }).join('');
+    [].forEach.call($('cats').children, function(b){
+      b.onclick = function(){
+        cat = b.getAttribute('data-c');
+        [].forEach.call($('cats').children, function(x){ x.className = ''; });
+        b.className = 'on';
+        renderList();
+      };
+    });
+  }
+
+  /* ---------- 列表 ---------- */
+  function filtered(){
+    var k = kw.trim().toLowerCase();
+    return list.filter(function(p){
+      if (cat !== '全部' && (p.cat || '其他') !== cat) return false;
+      if (k && String(p.title || '').toLowerCase().indexOf(k) < 0) return false;
+      return true;
+    });
+  }
+
+  function renderList(){
+    var items = filtered();
+    $('cnt').textContent = '共 ' + items.length + ' 款';
+    if (!items.length) { $('grid').innerHTML = '<div class="empty" style="grid-column:1/-1">没有符合条件的商品</div>'; return; }
+    $('grid').innerHTML = items.map(function(p){
+      var img = p.image ? '<img src="' + P + '/s/img/' + encodeURI(p.image) + '" alt="" loading="lazy">' : '暂无图片';
+      var wait = String(p.title || '').indexOf('占位') === 0;
+      var tg = wait ? '<span class="tg">待填</span>' : (p.tag ? '<span class="tg">' + esc(p.tag) + '</span>' : '');
+      return '<div class="card" data-id="' + p.id + '">'
+        + '<div class="ph">' + img + tg + '</div>'
+        + '<div class="bd"><div class="nm">' + esc(p.title) + '</div>'
+        + '<div class="pr"><b><i>¥</i>' + money(p.price_from != null ? p.price_from : p.price) + '</b></div>'
+        + '<div class="st">#' + p.id + ' · ' + esc(p.cat || '') + '</div></div></div>';
+    }).join('');
+    [].forEach.call($('grid').children, function(el){
+      el.onclick = function(){ location.hash = '#p' + el.getAttribute('data-id'); };
+    });
+  }
+
+  function loadList(){
+    return fetch(P + '/api/products').then(function(r){ return r.json(); }).then(function(d){
+      if (!d.ok) return;
+      list = d.products; renderList();
+    }).catch(function(){});
+  }
+
+  $('q').addEventListener('input', function(){ kw = this.value; renderList(); });
+
+  /* ---------- 详情编辑 ---------- */
+  function addBullet(txt){
+    var li = document.createElement('li');
+    li.contentEditable = 'true';
+    li.textContent = txt || '';
+    $('bullets').appendChild(li);
+    return li;
+  }
+
+  function addChip(name, price){
+    var el = document.createElement('div');
+    el.className = 'chip';
+    el.innerHTML = '<span class="x">×</span>'
+      + '<span class="n ed" contenteditable="true" data-ph="规格名"></span>'
+      + '<small class="pr ed" contenteditable="true" inputmode="decimal">'
+      + (price == null ? '' : money(price)) + '</small>';
+    el.querySelector('.n').textContent = name || '';
+    el.querySelector('.x').onclick = function(){ el.parentNode.removeChild(el); countDirty(); };
+    el.querySelector('.n').addEventListener('input', countDirty);
+    el.querySelector('.pr').addEventListener('input', countDirty);
+    $('chips').insertBefore(el, $('addChip'));
+    return el;
+  }
+
+  function ensureAddChip(){
+    if ($('addChip')) return;
+    var el = document.createElement('div');
+    el.className = 'chip addchip';
+    el.id = 'addChip';
+    el.textContent = '＋ 加规格';
+    el.onclick = function(){ var c = addChip('', null); c.querySelector('.n').focus(); countDirty(); };
+    $('chips').appendChild(el);
+  }
+
+  function renderThumbs(){
+    var h = imgs.map(function(f, i){
+      return '<div data-i="' + i + '"><img src="' + P + '/s/img/' + encodeURI(f) + '" alt="">'
+        + '<span class="x">×</span></div>';
+    }).join('');
+    h += '<div class="add">＋</div>';
+    $('thumbs').innerHTML = h;
+    [].forEach.call($('thumbs').children, function(t){
+      if (t.className === 'add') { t.onclick = pickFile; return; }
+      t.querySelector('img').onclick = function(){
+        var f = imgs[+t.getAttribute('data-i')];
+        imgs.splice(+t.getAttribute('data-i'), 1); imgs.unshift(f);
+        renderThumbs(); countDirty();
+      };
+      t.querySelector('.x').onclick = function(ev){
+        ev.stopPropagation();
+        imgs.splice(+t.getAttribute('data-i'), 1);
+        renderThumbs(); countDirty();
+      };
+    });
+    if (imgs.length) {
+      $('gal').innerHTML = '<img src="' + P + '/s/img/' + encodeURI(imgs[0]) + '" alt="">'
+        + '<div class="hint">点击换图</div>';
+    } else {
+      $('gal').innerHTML = '<div style="text-align:center;color:#8a8f98;font-size:13px">暂无图片</div>'
+        + '<div class="hint">点击加图</div>';
+    }
+  }
+
+  function render(){
+    var p = prod;
+    $('toptt').textContent = '编辑 #' + p.id;
+    imgs = (p.images || []).slice();
+    $('title').textContent = p.title || '';
+    $('subtitle').textContent = p.subtitle || '';
+    $('price').textContent = money(p.price);
+    $('orig').textContent = p.orig_price ? money(p.orig_price) : '';
+    $('desc').textContent = p.desc || '';
+    $('speclab').textContent = p.spec_label || '规格';
+    var meta = [];
+    meta.push('<span>登记截止 <span class="ed" id="deadline" contenteditable="true" data-ph="2026-12-20 20:00"></span></span>');
+    meta.push('<span>限量 <span class="ed" id="stock" contenteditable="true" inputmode="numeric" data-ph="0"></span> 件</span>');
+    meta.push('<span>每人限购 <span class="ed" id="perlimit" contenteditable="true" inputmode="numeric" data-ph="0"></span> 件</span>');
+    meta.push('<span>分类 <span class="ed" id="cat" contenteditable="true" data-ph="其他"></span></span>');
+    meta.push('<span>角标 <span class="ed" id="tagx" contenteditable="true" data-ph="无"></span></span>');
+    meta.push('<span>已登记 ' + (p.taken || 0) + ' 件</span>');
+    $('meta').innerHTML = meta.join('');
+    $('deadline').textContent = p.deadline || '';
+    $('stock').textContent = p.stock ? String(p.stock) : '';
+    $('perlimit').textContent = p.per_limit ? String(p.per_limit) : '';
+    $('cat').textContent = p.cat || '';
+    $('tagx').textContent = p.tag || '';
+    $('statusTag').textContent = p.closed ? '已截止' : (p.left === 0 ? '登记已满' : '可预订');
+
+    $('bullets').innerHTML = '';
+    (p.bullets || []).forEach(function(b){ addBullet(b); });
+    $('chips').innerHTML = '';
+    $('addChip') && $('addChip').parentNode.removeChild($('addChip'));
+    ensureAddChip();
+    (p.specs || []).forEach(function(s){ addChip(s.name, s.price); });
+
+    renderThumbs();
+    [].forEach.call(document.querySelectorAll('#view-detail .ed'), function(el){
+      el.addEventListener('input', countDirty);
+    });
+    $('gal').onclick = pickFile;
+    snap = collect(true);
+    updateBar();
+  }
+
+  function loadDetail(id){
+    show('detail');
+    $('gal').innerHTML = '加载中';
+    $('thumbs').innerHTML = '';
+    fetch(P + '/api/product?id=' + id).then(function(r){ return r.json(); }).then(function(d){
+      if (!d.ok) { $('gal').textContent = d.err || '商品不存在'; return; }
+      prod = d.product; render();
+    }).catch(function(){ $('gal').textContent = '加载失败，请刷新重试'; });
+  }
+
+  /* ---------- 图片上传 ---------- */
+  function pickFile(){
+    $('filein').value = '';
+    $('filein').click();
+  }
+
+  function shrink(file){
+    return new Promise(function(res, rej){
+      var fr = new FileReader();
+      fr.onload = function(){
+        var im = new Image();
+        im.onload = function(){
+          var max = 1200, w = im.width, h = im.height;
+          if (Math.max(w, h) > max) { var k = max / Math.max(w, h); w = Math.round(w * k); h = Math.round(h * k); }
+          var c = document.createElement('canvas');
+          c.width = w; c.height = h;
+          c.getContext('2d').drawImage(im, 0, 0, w, h);
+          c.toBlob(function(b){ b ? res(b) : rej(new Error('压缩失败')); }, 'image/jpeg', 0.88);
+        };
+        im.onerror = function(){ rej(new Error('图片无法读取')); };
+        im.src = fr.result;
+      };
+      fr.onerror = function(){ rej(new Error('文件读取失败')); };
+      fr.readAsDataURL(file);
+    });
+  }
+
+  $('filein').addEventListener('change', function(){
+    var files = [].slice.call(this.files || []);
+    if (!files.length) return;
+    var chain = Promise.resolve(), done = 0, failed = 0;
+    files.forEach(function(f){
+      chain = chain.then(function(){ return shrink(f); }).then(function(blob){
+        var fd = new FormData();
+        fd.append('image', blob, 'pic.jpg');
+        return fetch(P + '/api/edit/image', { method: 'POST', body: fd }).then(function(r){ return r.json(); })
+          .then(function(d){
+            if (d.ok) { imgs.push(d.name); done++; } else { failed++; }
+            renderThumbs();
+          });
+      }).catch(function(){ failed++; });
+    });
+    chain.then(function(){
+      countDirty();
+      if (failed) alert('有 ' + failed + ' 张没传上去，检查网络或图片格式');
+    });
+  });
+
+  /* ---------- 收集 & 提交 ---------- */
+  function num(s){
+    var v = parseFloat(String(s).replace(/[^\d.\-]/g, ''));
+    return isFinite(v) ? v : 0;
+  }
+
+  function collect(forSnap){
+    var specs = [];
+    [].forEach.call($('chips').children, function(el){
+      if (el.id === 'addChip') return;
+      var nm = T(el.querySelector('.n'));
+      if (!nm) return;
+      var prt = T(el.querySelector('.pr'));
+      specs.push({ name: nm, price: prt === '' ? null : num(prt) });
+    });
+    var out = {
+      id: prod.id,
+      title: T($('title')),
+      subtitle: T($('subtitle')),
+      price: num(T($('price'))),
+      orig_price: num(T($('orig'))),
+      stock: parseInt(num(T($('stock'))), 10) || 0,
+      per_limit: parseInt(num(T($('perlimit'))), 10) || 0,
+      tag: T($('tagx')),
+      cat: T($('cat')) || '其他',
+      deadline: T($('deadline')),
+      spec_label: T($('speclab')) || '规格',
+      specs: specs,
+      bullets: [].slice.call($('bullets').children).map(T).filter(Boolean),
+      desc: T($('desc')),
+      images: imgs.slice()
+    };
+    return forSnap ? JSON.stringify(out) : out;
+  }
+
+  function diffLabels(){
+    var cur = collect(false);
+    var old = JSON.parse(snap || '{}');
+    var map = [['title','标题'],['subtitle','副标题'],['price','价格'],['orig_price','原价'],
+      ['stock','库存'],['per_limit','限购'],['tag','角标'],['cat','分类'],['deadline','截止'],['spec_label','规格名'],
+      ['specs','规格'],['bullets','卖点'],['desc','说明'],['images','图片']];
+    var ch = [];
+    map.forEach(function(m){
+      if (JSON.stringify(cur[m[0]]) !== JSON.stringify(old[m[0]])) ch.push(m[1]);
+    });
+    return ch;
+  }
+
+  function countDirty(){ updateBar(); }
+
+  function updateBar(){
+    var ch = diffLabels();
+    $('picked').textContent = '#' + (prod ? prod.id : '') + ' ' + (T($('title')) || '未命名');
+    $('lefttxt').textContent = ch.length ? ('已改：' + ch.join('、')) : '还没改动 · 点文字直接改';
+    $('go').textContent = ch.length ? '保存并提交' : '保存';
+  }
+
+  function submit(){
+    var data = collect(false);
+    if (!data.title) { alert('商品名称不能为空'); $('title').focus(); return; }
+    var btn = $('go');
+    btn.disabled = true; btn.textContent = '提交中';
+    fetch(P + '/api/edit/save', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data)
+    }).then(function(r){ return r.json(); }).then(function(d){
+      btn.disabled = false;
+      if (!d.ok) { btn.textContent = '保存并提交'; alert(d.err || '提交失败'); return; }
+      snap = JSON.stringify(data);
+      var ch = (d.changed || []);
+      $('panel').innerHTML = '<div class="ok"><div class="big">已提交</div>'
+        + '<p>商品 #' + d.id + ' · ' + esc(data.title) + '</p>'
+        + '<p>改动：' + esc(ch.length ? ch.join('、') : '无改动') + '</p>'
+        + '<p>内容已生效，阿福那边也收到通知了。</p>'
+        + '<button class="btn" style="width:100%;margin-top:12px" id="okBtn" type="button">返回列表</button></div>';
+      $('sheet').classList.add('on');
+      $('okBtn').onclick = function(){
+        $('sheet').classList.remove('on');
+        location.hash = '';
+      };
+      loadList();
+      updateBar();
+    }).catch(function(){
+      btn.disabled = false; btn.textContent = '保存并提交';
+      alert('网络异常，请重试');
+    });
+  }
+
+  /* ---------- 路由 ---------- */
+  $('back').onclick = function(){ location.hash = ''; };
+  $('go').onclick = submit;
+  $('addBullet').onclick = function(){
+    var li = addBullet('');
+    li.focus(); li.addEventListener('input', countDirty); countDirty();
+  };
+
+  function route(){
+    var m = /^#p(\d+)$/.exec(location.hash || '');
+    if (m) { loadDetail(parseInt(m[1], 10)); }
+    else { prod = null; show('list'); loadList(); }
+  }
+
+  window.addEventListener('hashchange', route);
+  Promise.all([
+    fetch(P + '/api/shop').then(function(r){ return r.json(); }).then(function(d){ if (d.ok) shop = d.shop || {}; renderShop(); }),
+    loadList()
+  ]).then(function(){ route(); });
+})();
+</script>
+</body>
+</html>

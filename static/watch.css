@@ -1,0 +1,90 @@
+/* 手表版（320×249）紧凑样式：Pico classless 打底，这里覆盖尺寸与配色 */
+:root{
+  --pico-font-family:-apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;
+  --pico-line-height:1.4;
+  --pico-border-radius:0;
+  --pico-border-width:1px;
+  --pico-spacing:6px;
+  --pico-typography-spacing-vertical:6px;
+  --pico-color:#0e0f12;
+  --pico-background-color:#fff;
+  --pico-primary:#c00;
+  --pico-primary-hover:#a00;
+  --pico-primary-focus:rgba(204,0,0,.25);
+  --pico-form-element-spacing-vertical:5px;
+  --pico-form-element-spacing-horizontal:7px;
+  --pico-form-element-border-color:#cfd3d8;
+  --pico-form-element-active-border-color:#c00;
+  --pico-form-element-focus-color:#c00;
+  --pico-form-element-color:#0e0f12;
+  --pico-form-element-background-color:#fff;
+  --pico-text-decoration:none;
+}
+html{font-size:13px}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;padding:6px 10px 8px;background:#fff;color:#0e0f12;
+  -webkit-text-size-adjust:100%;font-variant-numeric:tabular-nums;overflow-x:hidden}
+a{color:inherit;text-decoration:none}
+p{margin:0}
+
+/* 顶栏 */
+.hd{display:flex;align-items:baseline;justify-content:space-between;
+  padding-bottom:3px;border-bottom:2px solid #0e0f12;margin-bottom:1px}
+.hd b{font-size:15px;font-weight:700;letter-spacing:.3px}
+.hd span{font-size:12px;color:#7a7f87}
+
+/* 列表 */
+.li{display:block;padding:5px 0 4px;min-height:44px;border-bottom:1px solid #e3e6ea}
+.li:active{background:#f4f5f7}
+.li .t{display:block;font-size:14px;font-weight:600;line-height:1.3;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.li .m{display:flex;justify-content:space-between;align-items:baseline;margin-top:1px}
+.p{font-size:16px;font-weight:700;color:#c00;line-height:1.25}
+.p i{font-size:11px;font-weight:600;font-style:normal;margin-right:1px}
+.p s{font-size:11px;font-weight:400;color:#9aa0a6;margin-left:5px}
+.st{font-size:12px;color:#4a4f55}
+.st.off{color:#9aa0a6}
+.st.low{color:#c00;font-weight:600}
+.empty{padding:18px 0;font-size:12px;color:#7a7f87;text-align:center}
+
+/* 分页 */
+.pg{display:flex;align-items:center;gap:6px;margin-top:5px}
+.pg a{flex:1;text-align:center;min-height:34px;padding:7px 0;
+  border:1px solid #cfd3d8;font-size:13px}
+.pg .c{flex:1.3;text-align:center;font-size:12px;color:#7a7f87}
+
+/* 详情 */
+.bk{display:inline-block;font-size:12px;color:#4a4f55;padding:8px 2px 6px;margin-left:-2px}
+h1{--pico-font-size:15px;--pico-line-height:1.35;--pico-typography-spacing-top:0;
+  font-size:15px;font-weight:700;line-height:1.35;margin:4px 0 2px}
+.sub{font-size:12px;color:#5a6068;margin:0 0 6px}
+.row{display:flex;align-items:baseline;justify-content:space-between;
+  padding:6px 0;border-top:1px solid #e6e8eb}
+.desc{font-size:12px;color:#5a6068;line-height:1.5;margin:6px 0 0}
+
+/* 表单 */
+form{margin-top:8px}
+label{display:block;font-size:13px;color:#5a6068;margin:9px 0 4px;font-weight:400}
+input[type=text],input[type=number]{display:block;width:100%;min-height:0;
+  font-size:14px;line-height:1.3;color:#0e0f12;padding:8px 7px;margin:0;
+  border:1px solid #cfd3d8;border-radius:0;background:#fff;box-shadow:none}
+input[type=text]:focus,input[type=number]:focus{outline:none;border-color:#c00;box-shadow:none}
+label.opt{display:block;border:1px solid #cfd3d8;padding:9px 8px;font-size:14px;
+  color:#0e0f12;margin:0 0 5px;background:#fff}
+label.opt input[type=radio]{accent-color:#c00;width:16px;height:16px;
+  vertical-align:-3px;margin:0 6px 0 0}
+label.opt.on{border-color:#c00;background:#fdf3f3;font-weight:600;color:#c00}
+button.subbtn{display:block;width:100%;margin:11px 0 0;padding:11px 0;border:0;
+  border-radius:0;background:#c00;color:#fff;font-size:15px;font-weight:600;
+  letter-spacing:1px;line-height:1;box-shadow:none}
+.err{border-left:3px solid #c00;padding:6px 8px;background:#fdf3f3;color:#c00;
+  font-size:12px;margin:8px 0}
+.note{font-size:12px;color:#8a9099;margin:8px 0 10px}
+
+/* 结果页 */
+.code{font-size:25px;font-weight:700;line-height:1.2;font-family:'SF Mono',Menlo,monospace;
+  color:#c00;letter-spacing:.5px;margin:10px 0 8px;word-break:break-all}
+.rule{height:1px;background:#e6e8eb;margin:10px 0}
+.lk{display:block;text-align:center;border:1px solid #0e0f12;padding:10px 0;font-size:13px;margin-top:10px}
+.lkp{display:block;text-align:center;background:#0e0f12;color:#fff;font-weight:600;
+  padding:11px 0;font-size:13px;letter-spacing:.5px;margin-top:12px}

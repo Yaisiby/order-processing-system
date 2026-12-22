@@ -1,0 +1,302 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>素材库</title>
+<script>var P=location.pathname.indexOf('/shop')===0?'/shop':'';document.write('<link rel="stylesheet" href="'+P+'/s/shop.css">');</script>
+<style>
+.lib{display:grid;grid-template-columns:150px 1fr;gap:0}
+.side{border-right:1px solid var(--line);padding:12px 10px 40px;min-height:calc(100vh - 46px)}
+.side h4{font-size:11px;color:var(--mute);font-weight:500;margin:14px 0 6px;letter-spacing:.6px}
+.side a{display:block;font-size:13px;padding:5px 8px;color:var(--sub);cursor:pointer;border-left:2px solid transparent}
+.side a:hover{background:var(--soft);color:var(--ink)}
+.side a.on{color:var(--ink);font-weight:700;border-left-color:var(--ink);background:var(--soft)}
+.side .n{float:right;color:var(--mute);font-size:11px;font-weight:400}
+.bar{display:flex;gap:8px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line);
+  position:sticky;top:46px;background:#fff;z-index:4;flex-wrap:wrap}
+.bar .grow{flex:1;min-width:120px}
+.bar input,.bar select{width:100%;border:1px solid var(--line);padding:7px 9px;font:13px inherit;background:#fff;color:var(--ink);border-radius:0}
+.bar button,.c button{font:12px inherit;border:1px solid var(--ink);background:#fff;color:var(--ink);padding:5px 10px;cursor:pointer;border-radius:0}
+.bar button.pri{background:var(--ink);color:#fff}
+.c button.d{border-color:var(--acc);color:var(--acc)}
+.c button:disabled{opacity:.4;cursor:default}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(158px,1fr));gap:10px;padding:12px 14px 60px}
+.c{border:1px solid var(--line);display:flex;flex-direction:column}
+.c .ph{aspect-ratio:1/1;background:var(--soft);overflow:hidden;position:relative}
+.c .ph img{width:100%;height:100%;object-fit:cover;display:block}
+.c .ph .tag{position:absolute;left:0;top:0;background:#111;color:#fff;font-size:10px;padding:1px 5px}
+.c .ph .used{position:absolute;right:0;top:0;background:var(--acc);color:#fff;font-size:10px;padding:1px 5px}
+.c .b{padding:6px 7px 8px;display:flex;flex-direction:column;gap:5px}
+.c .nm{font-size:11px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.c .sz{font-size:11px;color:var(--sub)}
+.c select{width:100%;border:1px solid var(--line);padding:4px 5px;font:12px inherit;background:#fff;color:var(--ink);border-radius:0}
+.c .row{display:flex;gap:5px}
+.c .row button{flex:1}
+.empty{padding:40px 14px;color:var(--mute);font-size:13px}
+#toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:#111;color:#fff;
+  font-size:12px;padding:7px 14px;display:none;z-index:20}
+#upl{padding:8px 14px;font-size:12px;color:var(--sub);border-bottom:1px solid var(--line);display:none}
+#upl b{color:var(--ink)}
+@media(max-width:640px){
+  .lib{grid-template-columns:1fr}
+  .side{border-right:none;border-bottom:1px solid var(--line);min-height:0;padding:6px 10px;display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+  .side h4{width:100%;margin:6px 0 2px}
+  .side a{border-left:none;border-bottom:2px solid transparent;padding:4px 8px}
+  .side a.on{border-left:none;border-bottom-color:var(--ink)}
+  .grid{grid-template-columns:repeat(2,1fr);padding:10px}
+}
+</style>
+</head>
+<body>
+<div class="top"><div class="top-in">
+  <a class="back" href="admin">← 后台</a>
+  <div class="tt">商品素材库</div>
+  <span class="act" id="upbtn">＋ 上传</span>
+</div></div>
+
+<div class="lib">
+  <aside class="side" id="side"></aside>
+  <div>
+    <div class="bar">
+      <div class="grow"><input id="q" placeholder="搜文件名 / 文案 / 分类"></div>
+      <div style="width:120px"><select id="fcat"></select></div>
+      <div style="width:160px"><select id="fpid"></select></div>
+    </div>
+    <div id="upl"></div>
+    <div class="grid" id="grid"></div>
+  </div>
+</div>
+<input type="file" id="filein" accept="image/*" multiple style="display:none">
+<div id="toast"></div>
+
+<script>
+var items = [], products = [], cats = [], cur = 'all', q = '', fcat = '', fpid = '';
+var $ = function(i){ return document.getElementById(i); };
+function esc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function kb(n){ return n>=1048576 ? (n/1048576).toFixed(1)+'MB' : Math.max(1,Math.round(n/1024))+'KB'; }
+function toast(m){
+  var t = $('toast'); if (!t) return;
+  t.textContent = m; t.style.display = 'block';
+  clearTimeout(t._h); t._h = setTimeout(function(){ t.style.display = 'none'; }, 2000);
+}
+
+function api(url, opt){
+  return fetch(P + url, opt).then(function(r){
+    if (r.status === 401) { location.href = P + '/edit'; throw new Error('auth'); }
+    return r.json();
+  });
+}
+
+function load(){
+  return api('/api/assets').then(function(d){
+    items = d.items || []; products = d.products || []; cats = d.cats || [];
+    render();
+  });
+}
+
+function counts(){
+  var m = {};
+  items.forEach(function(a){
+    if (a.used.length) m.used = (m.used||0)+1;
+    if (!a.used.length) m.free = (m.free||0)+1;
+    if (!a.pid) m.nocat = (m.nocat||0)+1;
+  });
+  m.all = items.length;
+  return m;
+}
+
+function renderSide(){
+  var c = counts();
+  var pid = {}; products.forEach(function(p){ pid[p.id] = p; });
+  var h = '<h4>视角</h4>'
+    + '<a data-k="all" class="'+(cur==='all'?'on':'')+'">全部<span class="n">'+c.all+'</span></a>'
+    + '<a data-k="free" class="'+(cur==='free'?'on':'')+'">未挂商品<span class="n">'+(c.free||0)+'</span></a>'
+    + '<a data-k="used" class="'+(cur==='used'?'on':'')+'">已挂商品<span class="n">'+(c.used||0)+'</span></a>';
+  h += '<h4>已挂到商品</h4>';
+  var list = products.filter(function(p){ return items.some(function(a){ return a.used.indexOf(p.id)>=0; }); });
+  if (!list.length) h += '<a style="color:var(--mute);cursor:default">暂无</a>';
+  list.forEach(function(p){
+    var n = items.filter(function(a){ return a.used.indexOf(p.id)>=0; }).length;
+    h += '<a data-k="p'+p.id+'" class="'+(cur==='p'+p.id?'on':'')+'" title="'+esc(p.title)+'">'+esc(p.title.slice(0,8))+'<span class="n">'+n+'</span></a>';
+  });
+  $('side').innerHTML = h;
+  Array.prototype.forEach.call($('side').querySelectorAll('a[data-k]'), function(a){
+    a.onclick = function(){ cur = a.getAttribute('data-k'); render(); };
+  });
+}
+
+function renderBars(){
+  $('fcat').innerHTML = '<option value="">全部分类</option>' + cats.map(function(c){
+    return '<option'+(fcat===c?' selected':'')+'>'+esc(c)+'</option>'; }).join('');
+  $('fpid').innerHTML = '<option value="">全部商品</option>' + products.map(function(p){
+    return '<option value="'+p.id+'"'+(fpid==p.id?' selected':'')+'>#'+p.id+' '+esc(p.title.slice(0,10))+'</option>'; }).join('');
+}
+
+function match(a){
+  if (cur === 'free' && a.used.length) return false;
+  if (cur === 'used' && !a.used.length) return false;
+  if (cur.length > 1 && cur[0] === 'p' && a.used.indexOf(+cur.slice(1)) < 0) return false;
+  if (fcat && (a.cat || '') !== fcat) return false;
+  if (fpid && +a.pid !== +fpid) return false;
+  if (q) {
+    var s = (a.orig + ' ' + a.note + ' ' + a.cat + ' ' + a.file).toLowerCase();
+    if (s.indexOf(q.toLowerCase()) < 0) return false;
+  }
+  return true;
+}
+
+function render(){
+  renderSide(); renderBars();
+  var list = items.filter(match);
+  var opts = function(sel){ return '<option value="0">未选商品</option>' + products.map(function(p){
+    return '<option value="'+p.id+'"'+(sel==p.id?' selected':'')+'>#'+p.id+' '+esc(p.title.slice(0,10))+'</option>'; }).join(''); };
+  if (!list.length) {
+    $('grid').innerHTML = '<div class="empty">' + (items.length ? '当前筛选下没有素材' : '还没有素材，点右上角「＋ 上传」') + '</div>';
+    return;
+  }
+  $('grid').innerHTML = list.map(function(a){
+    var used = a.used.length ? '<span class="used">#'+a.used.join(' #')+'</span>' : '';
+    var ctag = a.cat ? '<span class="tag">'+esc(a.cat)+'</span>' : '';
+    return '<div class="c" data-id="'+a.id+'">'
+      + '<div class="ph" onclick="openImg(\''+esc(a.file)+'\')">'+ctag+used
+      + (a.missing ? '<div class="empty">文件丢失</div>'
+        : '<img src="'+P+'/s/img/'+encodeURI(a.thumb||a.file)+'" loading="lazy" alt="">')
+      + '</div><div class="b">'
+      + '<div class="nm" title="'+esc(a.orig)+'">'+esc(a.orig||a.file)+'</div>'
+      + '<div class="sz">'+kb(a.bytes)+' · #'+a.id+'</div>'
+      + '<select class="ps" data-id="'+a.id+'">'+opts(+a.pid)+'</select>'
+      + '<div class="row">'
+      + '<button class="m" data-id="'+a.id+'">设首图</button>'
+      + '<button class="d" data-id="'+a.id+'">删</button>'
+      + '</div></div></div>';
+  }).join('');
+
+  Array.prototype.forEach.call(document.querySelectorAll('.c select.ps'), function(s){
+    s.onchange = function(){
+      var id = +s.getAttribute('data-id'), pid = +s.value;
+      s.disabled = true;
+      put(id, {pid: pid}).then(function(r){
+        if (!r || !r.ok) { toast('没贴成功'); return; }
+        toast(pid ? '已贴到 #' + pid + ' 的 Shop 页' : '已从商品摘掉');
+      });
+    };
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('.c button.m'), function(b){
+    b.onclick = function(){
+      var id = +b.getAttribute('data-id');
+      var a = items.filter(function(x){ return x.id === id; })[0];
+      var pid = +b.closest('.c').querySelector('select.ps').value;
+      if (!pid) { alert('先在这个卡片的下拉里选一个商品'); return; }
+      b.disabled = true;
+      api('/api/asset/attach', {method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({id:id, pid:pid, mode:'main'})})
+        .then(function(){ toast('已设为首图，Shop 页生效'); return load(); }).catch(function(){ b.disabled = false; });
+    };
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('.c button.d'), function(b){
+    b.onclick = function(){
+      if (!confirm('删除这个素材？如果它正被商品用作图片，也会一起摘掉。')) return;
+      put(b.getAttribute('data-id'), null, true);
+    };
+  });
+}
+
+function put(id, data, del){
+  var url = del ? '/api/asset/delete' : '/api/asset/update';
+  return api(url, {method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify(del ? {id:+id} : Object.assign({id:+id}, data))})
+    .then(function(r){ load(); return r; })
+    .catch(function(){ load(); return null; });
+}
+
+function openImg(f){ window.open(P + '/s/img/' + encodeURI(f), '_blank'); }
+
+/* ---------- 上传 ---------- */
+$('upbtn').onclick = function(){ $('filein').click(); };
+$('q').oninput = function(){ q = this.value.trim(); render(); };
+$('fcat').onchange = function(){ fcat = this.value; render(); };
+$('fpid').onchange = function(){ fpid = this.value; render(); };
+
+function upload(files){
+  if (!files.length) return;
+  var box = $('upl'); box.style.display = 'block';
+  var i = 0, ok = 0, dup = 0, fail = 0, errs = [];
+  function tick(name, extra){
+    box.innerHTML = '上传中 <b>' + Math.min(i+1, files.length) + '/' + files.length + '</b> · 成功 ' + ok
+      + (dup ? ' · 重复 ' + dup : '') + (fail ? ' · 失败 ' + fail : '')
+      + ' · ' + esc(name || '') + (extra ? ' <span style="color:var(--acc)">' + esc(extra) + '</span>' : '');
+  }
+  function next(){
+    if (i >= files.length) {
+      box.innerHTML = '完成：成功 <b>' + ok + '</b>' + (dup ? ' · 重复 ' + dup : '') + (fail ? ' · 失败 ' + fail : '')
+        + (errs.length ? ' · ' + esc(errs.slice(0,3).join(' / ')) : '');
+      load();
+      return;
+    }
+    var f = files[i];
+    tick(f.name, '压缩中…');
+    shrink(f).then(function(sf){
+      tick(f.name, sf.size > 1150000 ? '上传中…' : '上传中… ' + (sf.size/1048576).toFixed(2) + 'MB');
+      var fd = new FormData();
+      fd.append('image', sf, sf.name);
+      return api('/api/asset/upload', {method:'POST', body: fd});
+    }).then(function(d){
+      if (d.ok) { if (d.dup) dup++; else ok++; }
+      else { fail++; errs.push(f.name + '：' + (d.err || '失败')); }
+    }).catch(function(e){ fail++; errs.push(f.name + '：' + (e.message || '网络错误')); })
+      .then(function(){ i++; tick(files[i] && files[i].name); next(); });
+  }
+  next();
+}
+
+/* 上传前在浏览器里压到 ~1MB（长边≤3000）；服务端同样兜底 */
+var SH_MAX_EDGE = 3000, SH_TARGET = 1000000, SH_KEEP = 1150000;
+function shrink(f){
+  if (!f || !/^image\//.test(f.type || '') || f.size <= SH_KEEP) return Promise.resolve(f);
+  return new Promise(function(resolve){
+    var done = false;
+    function give(v){ if (!done) { done = true; resolve(v); } }
+    setTimeout(function(){ give(f); }, 20000);            // 兜底：超时传原图，交给服务端压
+    createImageBitmap(f, {imageOrientation:'from-image'}).then(function(bmp){
+      try {
+        var le = Math.max(bmp.width, bmp.height);
+        var c = document.createElement('canvas');
+        var ctx = c.getContext('2d');
+        var edge = Math.min(le, SH_MAX_EDGE);
+        function step(){
+          if (edge < 1600) { bmp.close(); give(f); return; }
+          var sc = Math.min(1, edge / le);
+          c.width = Math.max(1, Math.round(bmp.width * sc));
+          c.height = Math.max(1, Math.round(bmp.height * sc));
+          ctx.drawImage(bmp, 0, 0, c.width, c.height);
+          var qs = [0.88, 0.82, 0.76, 0.70], qi = 0;
+          function tryQ(){
+            c.toBlob(function(b){
+              if (b && b.size <= SH_TARGET) {
+                bmp.close();
+                give(new File([b], f.name.replace(/\.[^.]+$/, '') + '.jpg',
+                  {type:'image/jpeg', lastModified:f.lastModified}));
+                return;
+              }
+              if (qi < qs.length - 1) { qi++; tryQ(); }
+              else { edge = Math.round(edge * 0.85); step(); }
+            }, 'image/jpeg', qs[qi]);
+          }
+          tryQ();
+        }
+        step();
+      } catch(e){ try{bmp.close();}catch(_){} give(f); }
+    }).catch(function(){ give(f); });
+  });
+}
+$('filein').onchange = function(){
+  var fs = Array.prototype.slice.call(this.files || []);
+  this.value = '';
+  upload(fs);
+};
+
+load();
+</script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+*.bak*
+data/
+pass.txt
+out/
+static/img/
+static/thumb/
+static/docs/
+.DS_Store

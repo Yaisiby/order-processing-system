@@ -1,0 +1,60 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>取号压测</title>
+<style>
+body{font:13px/1.5 system-ui,-apple-system,sans-serif;margin:14px;color:#111}
+h1{font-size:15px;margin:0 0 10px}
+label{display:inline-block;margin:0 10px 8px 0}
+input{width:64px;padding:4px 6px;border:1px solid #bbb;border-radius:3px}
+button{padding:6px 14px;border:1px solid #111;background:#111;color:#fff;border-radius:3px}
+pre{background:#f4f4f4;padding:10px;font:12px/1.5 ui-monospace,monospace;white-space:pre-wrap;border-radius:3px}
+</style>
+<h1>取号接口压测（POST /api/queue/join）</h1>
+<label>并发 <input id="c" value="24" inputmode="numeric"></label>
+<label>总请求 <input id="n" value="300" inputmode="numeric"></label>
+<button id="go">开始</button>
+<pre id="out">点开始。</pre>
+<script>
+var c=document.getElementById('c'),n=document.getElementById('n'),out=document.getElementById('out'),go=document.getElementById('go');
+function one(){
+  var t0=performance.now();
+  return fetch('/api/queue/join',{method:'POST',credentials:'omit',cache:'no-store'})
+    .then(function(r){return r.text().then(function(t){return {st:r.status,ms:performance.now()-t0,txt:t.slice(0,80)}})})
+    .catch(function(e){return {st:0,ms:performance.now()-t0,err:String(e.name||e)}});
+}
+function pct(a,p){return a[Math.min(a.length-1,Math.floor(a.length*p))]||0}
+go.onclick=function(){
+  go.disabled=true;
+  var conc=Math.max(1,+c.value||24), total=Math.max(1,+n.value||300);
+  var idx=0,done=0,t0=performance.now(),res=[];
+  out.textContent='0/'+total;
+  function worker(){
+    if(idx>=total) return Promise.resolve();
+    idx++;
+    return one().then(function(r){
+      res.push(r); done++;
+      if(done%20===0||done===total){
+        var w=(performance.now()-t0)/1000;
+        out.textContent=done+'/'+total+'  '+(done/w).toFixed(1)+' rps';
+      }
+      return worker();
+    });
+  }
+  var ws=[]; for(var i=0;i<conc;i++) ws.push(worker());
+  Promise.all(ws).then(function(){
+    var wall=(performance.now()-t0)/1000;
+    var ok=res.filter(function(r){return r.st>=200&&r.st<300});
+    var lat=ok.map(function(r){return r.ms}).sort(function(a,b){return a-b});
+    var errs={};
+    res.forEach(function(r){if(!(r.st>=200&&r.st<300)){var k=r.st?('HTTP '+r.st):(r.err||'ERR');errs[k]=(errs[k]||0)+1}});
+    var s='完成 '+res.length+' 请求 / 墙钟 '+wall.toFixed(2)+'s\n';
+    s+='成功 '+ok.length+' ('+ok.length+'/'+res.length+')，吞吐 '+(res.length/Math.max(wall,.01)).toFixed(1)+' req/s\n';
+    if(lat.length) s+='延迟 p50 '+pct(lat,.5).toFixed(0)+'ms  p95 '+pct(lat,.95).toFixed(0)+'ms  max '+lat[lat.length-1].toFixed(0)+'ms\n';
+    if(Object.keys(errs).length) s+='失败：'+JSON.stringify(errs)+'\n';
+    s+='\n样本：'+(res[0]?JSON.stringify(res[0]).slice(0,160):'');
+    out.textContent=s;
+    go.disabled=false;
+  });
+};
+</script>
